@@ -228,6 +228,8 @@ export const cornellDaysV3: Record<DayKey, WorkoutDay> = {
 cornellDaysV3.tuesday.exercises[0].targetRIRByPhase = steadyRIR;
 // v4 keeps every earlier prescription readable and removes external cable stations.
 export const cornellV4SourceIds: Record<string, string> = {};
+export const CORNELL_REVERSE_CRUNCH_ID = "cn4-tue-abs";
+export const CORNELL_FLOOR_CRUNCH_ID = "cn4-tue-bodyweight-floor-crunch";
 function cableFreeExercise(source: Exercise): Exercise {
   let base = source;
   if (source.name === "Overhead Cable Triceps Extension") {
@@ -247,7 +249,7 @@ function cableFreeExercise(source: Exercise): Exercise {
   } else if (source.id === "cn3-tue-abs") {
     base = { ...source,
       notes: "Lie on a mat, hands at your sides and knees bent about 90 degrees. Curl your pelvis toward your ribs until your tailbone lifts slightly. Pause, lower slowly, and stop if you have to swing your legs.",
-      equipmentFallback: "No bench needed: do reverse crunches on a mat. For a different movement, do bodyweight floor crunches for the same sets and reps instead. Record that backup in exercise notes so its reps don't mix with reverse-crunch history." };
+      equipmentFallback: "No bench needed: do reverse crunches on a mat, or swap to bodyweight floor crunches in the workout logger." };
   } else if (source.name === "Kneeling Cable Crunch") {
     base = { id: "weighted-floor-crunch", name: "DB-Loaded Floor Crunch", kind: "strength", trackingType: "weighted-reps",
       comparisonExerciseId: "db-loaded-floor-crunch", sets: 2, reps: "10-20", rest: "90 sec", target: "Abs/core",
@@ -270,6 +272,18 @@ export const cornellDaysV4 = Object.fromEntries(Object.entries(cornellDaysV3).ma
     "Add reps within the range first. Increase load or reduce assistance only after two comparable sessions at target effort."] : workout.rules,
 }])) as Record<DayKey, WorkoutDay>;
 export const cornellDays = cornellDaysV4;
+export const cornellFloorCrunch: Exercise = {
+  ...cornellDays.tuesday.exercises.find((exercise) => exercise.id === CORNELL_REVERSE_CRUNCH_ID)!,
+  id: CORNELL_FLOOR_CRUNCH_ID,
+  name: "Bodyweight Floor Crunch",
+  canonicalExerciseId: CORNELL_FLOOR_CRUNCH_ID,
+  comparisonExerciseId: CORNELL_FLOOR_CRUNCH_ID,
+  commonName: undefined,
+  aliases: [],
+  comparisonAliases: [],
+  equipmentFallback: undefined,
+  notes: "Lie on a mat with knees bent and feet flat. Curl your shoulders a little off the mat without pulling on your neck, pause, then lower under control.",
+};
 export const OPTIONAL_DAY: DayKey = "sunday";
 export const ROTC_DAYS: DayKey[] = ["monday", "thursday"];
 
@@ -280,6 +294,7 @@ export const cornellExercises = uniqueById([
   ...Object.values(cornellDaysV2).flatMap((workout) => workout.exercises),
   ...Object.values(cornellDaysV3).flatMap((workout) => workout.exercises),
   ...Object.values(cornellDaysV4).flatMap((workout) => workout.exercises),
+  cornellFloorCrunch,
 ]);
 export function cornellActive(date = todayISO()): boolean { return date >= CORNELL_START; }
 export function daysForDate(date = todayISO()) { return cornellActive(date) ? cornellDays : legacyDays; }

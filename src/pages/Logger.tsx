@@ -8,6 +8,7 @@ import {
   autoCompletedSet,
   cardioInputsAreValid,
   CREDIT_THRESHOLD,
+  crunchSwapTarget,
   effortLabelForExercise,
   loadIsAssistance,
   loadLabelForExercise,
@@ -19,6 +20,7 @@ import {
   setCompletionForLog,
   setHasRecordedPerformance,
   shouldShowLoadInput,
+  swapWorkoutCrunch,
   targetRIRForSet,
   trackingTypeForExercise,
   findExercise,
@@ -150,7 +152,7 @@ function SetRow({ set, index, exercise, exerciseLog, previous, week, readOnly, o
   );
 }
 
-function ExerciseCard({ ctx, log, exerciseLog, index, onChange, readOnly, onOptions }: {
+function ExerciseCard({ ctx, log, exerciseLog, index, onChange, readOnly, onOptions, onCrunchSwap }: {
   ctx: AppContext;
   log: WorkoutLog;
   exerciseLog: ExerciseLog;
@@ -158,8 +160,10 @@ function ExerciseCard({ ctx, log, exerciseLog, index, onChange, readOnly, onOpti
   onChange: (next: ExerciseLog) => void;
   readOnly: boolean;
   onOptions: () => void;
+  onCrunchSwap: () => void;
 }) {
   const exercise = findExercise(exerciseLog.exerciseId)!;
+  const crunchAlternative = !readOnly && crunchSwapTarget(log, exerciseLog);
   const previous = useMemo(() => previousExercisePerformance(ctx.data.workoutLogs, log.date, exercise), [ctx.data.workoutLogs, log.date, exercise]);
   const recommendation = useMemo(() => nextSessionRecommendation(ctx.data.workoutLogs, log.date, exercise), [ctx.data.workoutLogs, log.date, exercise]);
   const week = prescriptionWeekForLog(log);
@@ -217,6 +221,14 @@ function ExerciseCard({ ctx, log, exerciseLog, index, onChange, readOnly, onOpti
         <button type="button" className="icon-btn" onClick={onOptions} aria-label={`Options and help for ${name}`}><Info size={18} /></button>
       </div>
       {exercise.equipmentFallback && <div className="next-tip"><Info size={16} /><span>{exercise.equipmentFallback}</span></div>}
+      {crunchAlternative && (
+        <div className="ex-card__chips">
+          <button type="button" className="btn btn--secondary" onClick={onCrunchSwap}>
+            Swap to {crunchAlternative.name}
+          </button>
+          {exerciseLog.sets.some((set) => set.completed) && <span className="faint small">Only empty sets switch.</span>}
+        </div>
+      )}
       {(exercise.supersetLabel || exerciseLog.performedExerciseName || (exerciseLog.flags?.length ?? 0) > 0) && (
         <div className="ex-card__chips">
           {exercise.supersetLabel && <Chip tone="violet">{exercise.supersetLabel.split("·")[0].trim()}</Chip>}
@@ -549,7 +561,10 @@ export function LoggerPage({ ctx, logId, restDock }: { ctx: AppContext; logId?: 
 
       {log.exerciseLogs.map((entry, index) => (
         findExercise(entry.exerciseId)
-          ? <ExerciseCard key={entry.id} ctx={ctx} log={log} exerciseLog={entry} index={index} onChange={updateExercise} readOnly={readOnly} onOptions={() => setOptionsFor(entry.id)} />
+          ? <ExerciseCard key={entry.id} ctx={ctx} log={log} exerciseLog={entry} index={index} onChange={updateExercise} readOnly={readOnly} onOptions={() => setOptionsFor(entry.id)} onCrunchSwap={() => {
+            const swapped = swapWorkoutCrunch(log, entry.id);
+            if (swapped !== log) save(swapped);
+          }} />
           : <CardioCard key={entry.id} log={log} exerciseLog={entry} onChange={updateExercise} readOnly={readOnly} />
       ))}
 

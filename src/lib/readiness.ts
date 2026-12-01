@@ -1,9 +1,10 @@
 import { AppData, DayKey, Exercise, ExerciseFlag, ExerciseFlagKind, ExerciseFlagSeverity, ExerciseLog, WorkoutLog } from "../types";
 import { workoutDays } from "../data/routine";
 import { homeCuts, homeDays } from "../data/home";
-import { CORNELL_ID, CORNELL_PLAN_VERSION, cornellActive, cornellDays, cornellDaysV1, cornellDaysV2, cornellDaysV3, daysForDate, workoutForLog } from "../data/cornell";
+import { CORNELL_ID, CORNELL_PLAN_VERSION, CORNELL_REVERSE_CRUNCH_ID, cornellActive, cornellDays, cornellDaysV1, cornellDaysV2, cornellDaysV3, daysForDate, workoutForLog } from "../data/cornell";
 import {
   comparisonExerciseKey,
+  crunchSlotEntries,
   exerciseSessions,
   findExercise,
   nextSessionRecommendation,
@@ -467,7 +468,10 @@ export function buildNextWorkoutBriefing(data: AppData, currentDate: string, day
     tone: pattern.severity === "stop" ? "warning" : "hold",
   }));
 
-  const comparisons = workout.exercises.map((exercise) => {
+  const crunchEntries = activeLog ? crunchSlotEntries(activeLog) : [];
+  const comparisons = workout.exercises.flatMap((exercise) => exercise.id === CORNELL_REVERSE_CRUNCH_ID && crunchEntries.length
+    ? crunchEntries.map((entry) => findExercise(entry.exerciseId)!)
+    : [exercise]).map((exercise) => {
     const recommendation = nextSessionRecommendation(data.workoutLogs, currentDate, exercise);
     const previous = exerciseSessions(data.workoutLogs, exercise).filter((session) => session.workout.date < currentDate).at(-1);
     const notes = previous ? previousSessionNotes(previous.exerciseLog, previous.workout) : [];
@@ -502,7 +506,10 @@ export function buildNextWorkoutBriefing(data: AppData, currentDate: string, day
     dayKey,
     deload,
     flagPatterns,
-    shortOnTime: shortOnTimeGuidance(dayKey, programId, activeLog?.planVersion ?? (activeLog ? 1 : CORNELL_PLAN_VERSION), activeLog?.homePlan),
+    shortOnTime: shortOnTimeGuidance(dayKey, programId, activeLog?.planVersion ?? (activeLog ? 1 : CORNELL_PLAN_VERSION), activeLog?.homePlan)
+      .flatMap((cut) => cut.exerciseId === CORNELL_REVERSE_CRUNCH_ID && crunchEntries.length
+        ? crunchEntries.map(({ exerciseId }) => ({ ...cut, exerciseId, title: findExercise(exerciseId)!.name }))
+        : [cut]),
     tips: tips.slice(0, 3),
   };
 }

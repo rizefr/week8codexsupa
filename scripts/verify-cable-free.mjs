@@ -49,7 +49,7 @@ const reverseCrunch = findExercise('cn4-tue-abs');
 assert.equal(trackingTypeForExercise(reverseCrunch), 'bodyweight-reps');
 assert.deepEqual([reverseCrunch.sets, reverseCrunch.reps], [2, '10-15']);
 assert.match(reverseCrunch.notes, /curl your pelvis/i);
-assert.match(reverseCrunch.equipmentFallback, /reverse crunches on a mat.*bodyweight floor crunches.*exercise notes/i);
+assert.match(reverseCrunch.equipmentFallback, /reverse crunches on a mat.*swap to bodyweight floor crunches/i);
 assert.equal(exerciseComparisonMatches(findExercise('cn3-tue-abs'), reverseCrunch), true, 'Keep reverse-crunch history matched');
 assert.equal(exerciseComparisonMatches(findExercise('cn3-tue-triceps'),findExercise('cn4-tue-triceps')),false);
 assert.equal(exerciseComparisonMatches(findExercise('cn3-wed-pulldown'),findExercise('cn4-wed-pulldown')),false);
