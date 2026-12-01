@@ -72,6 +72,7 @@ export interface Exercise {
   rest: string;
   target: string;
   notes: string;
+  equipmentFallback?: string;
   superset?: string;
   supersetGroup?: string;
   supersetLabel?: string;

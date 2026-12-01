@@ -216,6 +216,7 @@ function ExerciseCard({ ctx, log, exerciseLog, index, onChange, readOnly, onOpti
         </div>
         <button type="button" className="icon-btn" onClick={onOptions} aria-label={`Options and help for ${name}`}><Info size={18} /></button>
       </div>
+      {exercise.equipmentFallback && <div className="next-tip"><Info size={16} /><span>{exercise.equipmentFallback}</span></div>}
       {(exercise.supersetLabel || exerciseLog.performedExerciseName || (exerciseLog.flags?.length ?? 0) > 0) && (
         <div className="ex-card__chips">
           {exercise.supersetLabel && <Chip tone="violet">{exercise.supersetLabel.split("·")[0].trim()}</Chip>}

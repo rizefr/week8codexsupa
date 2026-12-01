@@ -244,6 +244,10 @@ function cableFreeExercise(source: Exercise): Exercise {
   } else if (source.name === "Helen Newman Seated Row") {
     base = { ...cornellDaysV3.saturday.exercises[2],
       notes: "Chest stays on the incline bench. Reach under control, then pull elbows back/down without shrugging or torso movement. Same setup as Saturday; record bench angle." };
+  } else if (source.id === "cn3-tue-abs") {
+    base = { ...source,
+      notes: "Lie on a mat, hands at your sides and knees bent about 90 degrees. Curl your pelvis toward your ribs until your tailbone lifts slightly. Pause, lower slowly, and stop if you have to swing your legs.",
+      equipmentFallback: "No bench needed: do reverse crunches on a mat. For a different movement, do bodyweight floor crunches for the same sets and reps instead. Record that backup in exercise notes so its reps don't mix with reverse-crunch history." };
   } else if (source.name === "Kneeling Cable Crunch") {
     base = { id: "weighted-floor-crunch", name: "DB-Loaded Floor Crunch", kind: "strength", trackingType: "weighted-reps",
       comparisonExerciseId: "db-loaded-floor-crunch", sets: 2, reps: "10-20", rest: "90 sec", target: "Abs/core",

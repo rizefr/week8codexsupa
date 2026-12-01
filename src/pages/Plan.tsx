@@ -80,6 +80,7 @@ function DayDetail({ day, week, date, query }: { day: WorkoutDay; week: number; 
               {exercise.supersetLabel && <Chip tone="violet">{exercise.supersetLabel.split("·")[0].trim()}</Chip>}
             </div>
             <p>{exercise.notes}</p>
+            {exercise.equipmentFallback && <p><strong>Equipment option:</strong> {exercise.equipmentFallback}</p>}
             {exerciseAliasLabel(exercise) && <p className="faint small">{exerciseAliasLabel(exercise)}</p>}
             <div style={{ marginTop: 8 }}><ExerciseHelp exercise={exercise} /></div>
           </div>
