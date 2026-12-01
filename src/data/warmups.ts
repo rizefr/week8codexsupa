@@ -1,16 +1,17 @@
-import { DayKey, WarmupDrill, WarmupLog, WorkoutLog } from "../types";
+import { DayKey, WarmupDrill, WarmupLog, WorkoutDay, WorkoutLog } from "../types";
 import { isTrainingDay } from "../lib/progress";
 import { CORNELL_ID, CORNELL_PLAN_VERSION, cornellDaysForLog } from "./cornell";
+import { homeDays } from "./home";
 
 const easyEffort = "Easy RPE 2-4; prime joints and positions without fatigue.";
 
-function cornellWarmups(dayKey: DayKey, planVersion = CORNELL_PLAN_VERSION): WarmupDrill[] {
-  const workout = cornellDaysForLog({ planVersion })[dayKey];
+function plannedWarmups(workout: WorkoutDay, prefix: string): WarmupDrill[] {
+  const dayKey = workout.key;
   if (!workout.exercises.length) return [];
   const lower = workout.exercises[0]?.muscleGroups?.some((group) => ["quads", "hamstrings"].includes(group));
   const general: WarmupDrill[] = [
-    { id: `cn-${dayKey}-walk`, dayKey, order: 1, name: "Easy walk", prescription: "2-3 min", type: "general", when: "Before lifting", why: "Raise temperature without tiring your legs.", effortTarget: easyEffort },
-    { id: `cn-${dayKey}-rehearse`, dayKey, order: 2, name: lower ? "Bodyweight hinge + squat" : "Wall slides + scapular push-ups", prescription: "5-8 comfortable reps each", type: "general", when: "Before lifting", why: "Rehearse the day's positions; stop before fatigue.", effortTarget: easyEffort },
+    { id: `${prefix}-${dayKey}-walk`, dayKey, order: 1, name: "Easy walk", prescription: "2-3 min", type: "general", when: "Before lifting", why: "Raise temperature without tiring your legs.", effortTarget: easyEffort },
+    { id: `${prefix}-${dayKey}-rehearse`, dayKey, order: 2, name: lower ? "Bodyweight hinge + squat" : "Wall slides + scapular push-ups", prescription: "5-8 comfortable reps each", type: "general", when: "Before lifting", why: "Rehearse the day's positions; stop before fatigue.", effortTarget: easyEffort },
   ];
   return [...general, ...workout.exercises.slice(0, 2).map((exercise, index): WarmupDrill => ({
     id: `${exercise.id}-ramp`, dayKey, order: index + 3, name: `${exercise.name} ramp-up`, prescription: exercise.muscleGroups?.[0] === "side-delts" ? "6-8 no-load easy reps" : "1-3 progressively heavier easy sets",
@@ -98,22 +99,23 @@ export const doNotDoBeforeLifting = [
   "Weighted lateral raise warm-up sets",
 ];
 
-export function warmupsForDay(dayKey: DayKey, type?: WarmupDrill["type"], programId?: string, planVersion = CORNELL_PLAN_VERSION): WarmupDrill[] {
-  const drills = programId === CORNELL_ID ? cornellWarmups(dayKey, planVersion) : warmupDrillsByDay[dayKey] ?? [];
+export function warmupsForDay(dayKey: DayKey, type?: WarmupDrill["type"], programId?: string, planVersion = CORNELL_PLAN_VERSION, homePlan?: WorkoutLog["homePlan"]): WarmupDrill[] {
+  const drills = homePlan ? plannedWarmups(homeDays[dayKey], "home1")
+    : programId === CORNELL_ID ? plannedWarmups(cornellDaysForLog({ planVersion })[dayKey], "cn") : warmupDrillsByDay[dayKey] ?? [];
   return (type ? drills.filter((drill) => drill.type === type) : drills).sort((a, b) => a.order - b.order);
 }
 
-export function preExerciseWarmupsForExercise(dayKey: DayKey, exerciseId: string, programId?: string, planVersion = CORNELL_PLAN_VERSION): WarmupDrill[] {
-  return warmupsForDay(dayKey, "pre-exercise", programId, planVersion).filter((drill) => drill.exerciseId === exerciseId);
+export function preExerciseWarmupsForExercise(dayKey: DayKey, exerciseId: string, programId?: string, planVersion = CORNELL_PLAN_VERSION, homePlan?: WorkoutLog["homePlan"]): WarmupDrill[] {
+  return warmupsForDay(dayKey, "pre-exercise", programId, planVersion, homePlan).filter((drill) => drill.exerciseId === exerciseId);
 }
 
 export function postureWarmups(): WarmupDrill[] {
   return [...restDayPostureRoutine].sort((a, b) => a.order - b.order);
 }
 
-export function drillsForLog(log?: Pick<WorkoutLog, "dayKey" | "programId" | "planVersion">): WarmupDrill[] {
+export function drillsForLog(log?: Pick<WorkoutLog, "dayKey" | "programId" | "planVersion" | "homePlan">): WarmupDrill[] {
   if (!log) return [];
-  if (log.programId === CORNELL_ID) return cornellWarmups(log.dayKey, log.planVersion ?? 1);
+  if (log.homePlan || log.programId === CORNELL_ID) return warmupsForDay(log.dayKey, undefined, log.programId, log.planVersion ?? 1, log.homePlan);
   return isTrainingDay(log.dayKey) ? warmupsForDay(log.dayKey) : postureWarmups();
 }
 
@@ -121,7 +123,7 @@ export function isWarmupComplete(warmupLog: WarmupLog | undefined, drillId: stri
   return warmupLog?.completedDrills?.[drillId] === true;
 }
 
-export function warmupCompletionSummary(log?: Pick<WorkoutLog, "dayKey" | "warmupLog" | "programId">) {
+export function warmupCompletionSummary(log?: Pick<WorkoutLog, "dayKey" | "warmupLog" | "programId" | "planVersion" | "homePlan">) {
   const drills = drillsForLog(log);
   const completed = drills.filter((drill) => isWarmupComplete(log?.warmupLog, drill.id)).length;
   const general = drills.filter((drill) => drill.type === "general");

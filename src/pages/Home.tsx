@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronRight, Clock, Dumbbell, Flame, Footprints, Play, Shuffle, Trophy, Zap } from "../components/icons";
-import { DayKey, WorkoutLog } from "../types";
+import { DayKey, WorkoutLocation, WorkoutLog } from "../types";
+import { homeDays } from "../data/home";
 import { addDays, dayKeyForDate, formatDate, todayISO } from "../lib/date";
 import {
   CORNELL_ID,
@@ -23,7 +24,7 @@ import { classifyPRTier } from "../lib/gamification";
 import { muscleLabels, summarizeMuscleWeek } from "../lib/muscles";
 import { bodyTrend } from "../lib/body";
 import { AppContext } from "../ui/context";
-import { Card, Chip, cx, displayName, formatSets, Meter, navigate, PageHeader, Ring, SectionHeader, Sheet } from "../ui/core";
+import { Card, Chip, cx, displayName, formatSets, Meter, navigate, PageHeader, Ring, SectionHeader, Segmented, Sheet } from "../ui/core";
 import { statusTone } from "../ui/MuscleMap";
 
 export function phaseLabel(date: string): { label: string; detail: string; tone: "accent" | "gold" | "neutral" } {
@@ -95,6 +96,7 @@ const overrideDays: DayKey[] = ["tuesday", "wednesday", "friday", "saturday", "s
 function TodayCard({ ctx }: { ctx: AppContext }) {
   const today = todayISO();
   const [swapOpen, setSwapOpen] = useState(false);
+  const [location, setLocation] = useState<WorkoutLocation>("cornell");
   const dayKey = dayKeyForDate(today);
   const logs = logsOn(ctx.data, today);
   const draft = logs.find((log) => log.status === "draft");
@@ -115,13 +117,14 @@ function TodayCard({ ctx }: { ctx: AppContext }) {
   const primaryLabel = draft ? "Continue workout" : completed ? "View recap" : isRotc ? "Log ROTC session" : isOptional ? "Start optional session" : "Start workout";
   const primary = () => {
     if (completed && !draft) navigate("recap", completed.id);
-    else ctx.startWorkout(today, active?.dayKey);
+    else ctx.startWorkout(today);
   };
 
   return (
     <Card className="card--hero today-card">
       <div className="row row--between row--wrap">
         <p className="eyebrow">{cornellActive(today) ? `Week ${cornellWeek(today)} of 8 · ${phase?.label}` : "Today"}</p>
+        {active?.homePlan && <Chip tone="accent">Home gym</Chip>}
         {completed && (isCreditedSession(completed) || setCompletionForLog(completed).planned === 0) && <Chip tone="success" icon={<Check size={12} />}>Done</Chip>}
         {completed && setCompletionForLog(completed).planned > 0 && !isCreditedSession(completed) && <Chip tone="warn">Partial</Chip>}
       </div>
@@ -152,20 +155,27 @@ function TodayCard({ ctx }: { ctx: AppContext }) {
           <Play size={18} /> {primaryLabel}
         </button>
         {!active && (
-          <button type="button" className="btn btn--secondary btn--lg" onClick={() => setSwapOpen(true)} aria-label="Do a different workout today">
+          <button type="button" className="btn btn--secondary btn--lg" onClick={() => { setLocation("cornell"); setSwapOpen(true); }} aria-label="Do a different workout today">
             <Shuffle size={17} /> Swap
           </button>
         )}
       </div>
       <Sheet open={swapOpen} onClose={() => setSwapOpen(false)} title="Do a different workout today">
         <p className="muted small" style={{ marginBottom: 12 }}>Logs the chosen session for today only. Tomorrow follows the normal schedule.</p>
+        {cornellActive(today) && (
+          <div style={{ marginBottom: 10 }}>
+            <Segmented label="Workout location" value={location} onChange={setLocation} options={[
+              { value: "cornell", label: "Cornell" }, { value: "home", label: "Home gym" },
+            ]} />
+          </div>
+        )}
         <div className="list">
-          {overrideDays.map((key) => {
-            const option = daysForDate(today)[key];
+          {[...overrideDays].sort((a, b) => Number(b === dayKey) - Number(a === dayKey)).map((key) => {
+            const option = (location === "home" ? homeDays : daysForDate(today))[key];
             return (
-              <button key={key} type="button" className="list-row" onClick={() => { setSwapOpen(false); ctx.startWorkout(today, key); }}>
+              <button key={key} type="button" className="list-row" onClick={() => { setSwapOpen(false); ctx.startWorkout(today, key, location); }}>
                 <span className="list-row__icon"><Dumbbell size={18} /></span>
-                <span className="list-row__main"><strong>{option.title}</strong><span>{key[0].toUpperCase() + key.slice(1)}'s session</span></span>
+                <span className="list-row__main"><strong>{option.title}</strong><span>{option.dayName}{key === dayKey ? " · Today's slot" : ""}</span></span>
                 <ChevronRight size={18} />
               </button>
             );
@@ -237,7 +247,7 @@ export function HomePage({ ctx }: { ctx: AppContext }) {
             </button>
           ))}
         </div>
-        <p className="faint small" style={{ marginTop: 8 }}>Shaded band = program starting range; individual response varies. Sets count 1 if direct, ½ if indirect.</p>
+        <p className="faint small" style={{ marginTop: 8 }}>Planned sets use the Cornell default. Logged home sets count here too. Sets count 1 if direct, ½ if indirect.</p>
       </Card>
 
       {showGame && (

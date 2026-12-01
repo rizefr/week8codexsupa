@@ -1,4 +1,4 @@
-import { AppData, BodyWeightLog, DayKey, Exercise, ProgramSettings, WorkoutLog } from "../types";
+import { AppData, BodyWeightLog, DayKey, Exercise, ProgramSettings, WorkoutLocation, WorkoutLog } from "../types";
 import { GamificationSummary } from "../lib/gamification";
 import { getCloudStatus } from "../lib/cloud";
 
@@ -11,7 +11,7 @@ export interface AppContext {
   cloudStatus: ReturnType<typeof getCloudStatus>;
   saveState: SaveState;
   saveError: string;
-  startWorkout: (date?: string, performedDayKey?: DayKey) => void;
+  startWorkout: (date?: string, performedDayKey?: DayKey, location?: WorkoutLocation) => void;
   saveWorkout: (log: WorkoutLog) => void;
   deleteWorkout: (id: string) => void;
   saveWeight: (log: BodyWeightLog) => void;

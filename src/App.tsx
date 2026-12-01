@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, History, Home, LineChart, MoreHorizontal, Ruler, Settings } from "./components/icons";
-import { AppData, BodyWeightLog, DayKey, Exercise, ProgramSettings, WorkoutLog } from "./types";
+import { AppData, BodyWeightLog, DayKey, Exercise, ProgramSettings, WorkoutLocation, WorkoutLog } from "./types";
 import { getCloudStatus, syncCloudNow } from "./lib/cloud";
 import { todayISO } from "./lib/date";
 import { effectiveProgramStartDate, getOrCreateLog, prefillWorkoutLogFromHistory, refreshProgramFields, upgradeCurrentDraft } from "./lib/progress";
@@ -273,15 +273,15 @@ function App() {
     });
   };
 
-  const startWorkout = (date = todayISO(), performedDayKey?: DayKey) => {
+  const startWorkout = (date = todayISO(), performedDayKey?: DayKey, location?: WorkoutLocation) => {
     const settings = data.settings.startDate
       ? data.settings
       : { ...data.settings, startDate: date, status: "active" as const, updatedAt: new Date().toISOString() };
     const sameDay = data.workoutLogs.filter((item) => item.date === date);
-    const requested = performedDayKey ? sameDay.filter((item) => item.dayKey === performedDayKey) : sameDay;
+    const requested = performedDayKey && !location ? sameDay.filter((item) => item.dayKey === performedDayKey) : sameDay;
     const pick = (list: WorkoutLog[]) => list.find((item) => item.status === "draft") ?? list.find((item) => item.status === "completed") ?? list[0];
     const existing = pick(requested) ?? (performedDayKey ? undefined : pick(sameDay));
-    const log = existing ? upgradeCurrentDraft(existing) : prefillWorkoutLogFromHistory(getOrCreateLog(date, data.workoutLogs, settings, performedDayKey), data.workoutLogs);
+    const log = existing ? upgradeCurrentDraft(existing) : prefillWorkoutLogFromHistory(getOrCreateLog(date, data.workoutLogs, settings, performedDayKey, location), data.workoutLogs);
     if (!data.settings.startDate) persistSettings(settings);
     if (!existing || log !== existing) persistWorkout(log);
     navigate("logger", log.id);

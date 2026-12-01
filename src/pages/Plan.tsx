@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Search } from "../components/icons";
 import { DayKey, Exercise, WorkoutDay } from "../types";
 import { workoutDays as legacyDays } from "../data/routine";
+import { homeDays } from "../data/home";
 import { CORNELL_START, cornellActive, cornellDays, exercisesForDate, prescriptionWeekForDate } from "../data/cornell";
 import { doNotDoBeforeLifting } from "../data/warmups";
 import { todayISO } from "../lib/date";
@@ -105,7 +106,7 @@ function DayDetail({ day, week, date, query }: { day: WorkoutDay; week: number; 
 }
 
 export function PlanPage({ ctx: _ctx }: { ctx: AppContext }) {
-  const [version, setVersion] = useState<"cornell" | "legacy">("cornell");
+  const [version, setVersion] = useState<"cornell" | "home" | "legacy">("cornell");
   const [query, setQuery] = useState("");
   const today = todayISO();
   // Day cards show the normal-week prescription (weeks 3-7); the phase card
@@ -114,13 +115,16 @@ export function PlanPage({ ctx: _ctx }: { ctx: AppContext }) {
   const week = 4;
   const phase = phaseLabel(cornellActive(today) ? today : CORNELL_START);
   const thisWeek = prescriptionWeekForDate(cornellActive(today) ? today : CORNELL_START);
-  const days = version === "cornell" ? cornellDays : legacyDays;
+  const days = version === "cornell" ? cornellDays : version === "home" ? homeDays : legacyDays;
   const q = query.trim().toLowerCase();
-  const fullWeek = useMemo(() => plannedMuscleVolume("2026-10-30", "2026-11-05"), []);
+  const fullWeek = useMemo(() => plannedMuscleVolume("2026-10-30", "2026-11-05", version === "home" ? homeDays : cornellDays), [version]);
 
   return (
     <div className="page">
-      <PageHeader eyebrow="Helen Newman" title="Plan" actions={<Segmented label="Program version" value={version} onChange={setVersion} options={[{ value: "cornell", label: "Current" }, { value: "legacy", label: "Original" }]} />} />
+      <PageHeader eyebrow="Workout program" title="Plan" />
+      <Segmented label="Program version" value={version} onChange={(next) => { setVersion(next); setQuery(""); }} options={[
+        { value: "cornell", label: "Cornell" }, { value: "home", label: "Home gym" }, { value: "legacy", label: "Original" },
+      ]} />
 
       {version === "cornell" ? (
         <>
@@ -165,6 +169,11 @@ export function PlanPage({ ctx: _ctx }: { ctx: AppContext }) {
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search exercises or muscles" aria-label="Search exercises" />
           </label>
         </>
+      ) : version === "home" ? (
+        <Card className="card--hero">
+          <SectionHeader eyebrow="Same calendar, home equipment" title="Home gym" detail="Three upper days and one lower day. No lifting on Monday or Thursday. Sunday is an easy treadmill walk or full rest." />
+          <p className="muted small">Returning after a break? Leave 3–4 reps in reserve and consider one fewer set per exercise for the first week. Build back to full sets as recovery returns.</p>
+        </Card>
       ) : (
         <Card>
           <SectionHeader eyebrow="Historical reference" title="Original home-gym cycle" detail="Logs made before Oct 16, 2026 keep using this routine. It is read-only." />
@@ -187,12 +196,23 @@ export function PlanPage({ ctx: _ctx }: { ctx: AppContext }) {
                 </span>
                 {version === "cornell" && <Chip tone={kindFor[key].cls === "k-rotc" ? "warn" : kindFor[key].cls === "k-opt" ? "neutral" : "accent"}>{kindFor[key].label}</Chip>}
               </summary>
-              <DayDetail day={day} week={version === "cornell" ? week : 3} date={version === "cornell" ? date : "2026-08-01"} query={q} />
+              <DayDetail day={day} week={version === "legacy" ? 3 : week} date={version === "legacy" ? "2026-08-01" : date} query={q} />
             </details>
           );
         })}
       </div>
 
+      {version === "home" && (
+        <Disclosure summary="Home progression and weekly muscle targets">
+          <ul className="evidence-list">{homeDays.friday.rules?.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          <p>Normal-week estimates, excluding ROTC and Sunday. Direct sets count 1 and secondary sets count ½.</p>
+          <div className="chip-row">
+            {(["upper-chest", "side-delts", "lats", "upper-back", "quads", "hamstrings", "abs-core"] as const).map((group) => (
+              <Chip key={group}>{muscleLabels[group]} · {formatSets(fullWeek.get(group) ?? 0)}</Chip>
+            ))}
+          </div>
+        </Disclosure>
+      )}
       {version === "cornell" && (
         <>
           <Card>

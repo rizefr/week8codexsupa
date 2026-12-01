@@ -294,9 +294,9 @@ function CardioCard({ log, exerciseLog, onChange, readOnly }: { log: WorkoutLog;
       </div>
       <div className="form-grid" style={{ marginTop: 12 }}>
         {field("duration", "Minutes", "min")}
-        {isRotc ? field("pushUpSets", "Hard push-up sets", "e.g. 3") : log.programId !== CORNELL_ID ? field("incline", "Incline %", "%") : null}
+        {isRotc ? field("pushUpSets", "Hard push-up sets", "e.g. 3") : log.homePlan || log.programId !== CORNELL_ID ? field("incline", "Incline %", "%") : null}
         {isRotc && field("pushUpReps", "Total push-ups", "reps")}
-        {!isRotc && log.programId !== CORNELL_ID && field("speed", "Speed (mph)", "mph")}
+        {!isRotc && (log.homePlan || log.programId !== CORNELL_ID) && field("speed", "Speed (mph)", "mph")}
         <label className="field span-2">
           {isRotc ? "What you did" : "How it felt"}
           <input value={exerciseLog.cardio?.intensityNotes ?? ""} onChange={(event) => update({ intensityNotes: event.target.value })} placeholder={isRotc ? "2-mile run 16:10, push-up ladder…" : "Easy, full sentences"} readOnly={readOnly} />
@@ -312,7 +312,7 @@ function ExerciseOptions({ ctx, log, exerciseLog, onChange, onClose, readOnly }:
   const exercise = findExercise(exerciseLog.exerciseId)!;
   const [reason, setReason] = useState("Short on time");
   const help = buildExerciseHelp(exercise);
-  const drills = preExerciseWarmupsForExercise(log.dayKey, exercise.id, log.programId, log.planVersion ?? 1);
+  const drills = preExerciseWarmupsForExercise(log.dayKey, exercise.id, log.programId, log.planVersion ?? 1, log.homePlan);
   return (
     <div className="stack">
       <div className="callout"><Info size={16} /><div><strong>Coaching cue.</strong> {exercise.notes}{exercise.logHint ? ` ${exercise.logHint}` : ""}</div></div>
@@ -396,8 +396,8 @@ export function LoggerPage({ ctx, logId, restDock }: { ctx: AppContext; logId?: 
   const strengthLogs = log.exerciseLogs.filter((entry) => !!findExercise(entry.exerciseId));
   const cardioLogs = log.exerciseLogs.filter((entry) => !findExercise(entry.exerciseId));
   const training = isTrainingLog(log) || strengthLogs.length > 0;
-  const briefing = buildNextWorkoutBriefing(ctx.data, log.date, log.dayKey);
-  const generalWarmups = training ? warmupsForDay(log.dayKey, "general", log.programId, log.planVersion ?? 1) : [];
+  const briefing = buildNextWorkoutBriefing(ctx.data, log.date, log.dayKey, log);
+  const generalWarmups = training ? warmupsForDay(log.dayKey, "general", log.programId, log.planVersion ?? 1, log.homePlan) : [];
   const warmupSummary = warmupCompletionSummary(log);
   const isOptionalDay = log.programId === CORNELL_ID && log.dayKey === OPTIONAL_DAY && strengthLogs.length > 0 && cardioLogs.length > 0;
   const runMode = isOptionalDay && strengthLogs.every((entry) => entry.skipped);

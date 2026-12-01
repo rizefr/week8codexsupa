@@ -151,13 +151,13 @@ export function calculateMuscleVolume(data: AppData, fromDate: string, toDate: s
 }
 
 /** Planned fractional sets for the essential sessions inside a date window. */
-export function plannedMuscleVolume(fromDate: string, toDate: string): Map<MuscleGroup, number> {
+export function plannedMuscleVolume(fromDate: string, toDate: string, plan = cornellDays): Map<MuscleGroup, number> {
   const planned = new Map<MuscleGroup, number>(muscleGroupOrder.map((group) => [group, 0]));
   for (let date = fromDate; date <= toDate; date = addDays(date, 1)) {
     if (!cornellActive(date)) continue;
     const dayKey = dayKeyForDate(date);
     if (!cornellTrainingDays.includes(dayKey)) continue;
-    exercisesForDate(cornellDays[dayKey], date).forEach((exercise) => {
+    exercisesForDate(plan[dayKey], date).forEach((exercise) => {
       exerciseContributions(exercise).forEach(({ group, weight }) => {
         planned.set(group, (planned.get(group) ?? 0) + (exercise.sets ?? 0) * weight);
       });

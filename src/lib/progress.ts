@@ -8,12 +8,14 @@ import {
   ProgramSettings,
   SetLog,
   WorkoutLog,
+  WorkoutLocation,
 } from "../types";
 import { getWorkoutByKey, trainingDayKeys, workoutDays } from "../data/routine";
+import { homeDays, homeExercises } from "../data/home";
 import { CABLE_FREE_START, CORNELL_ID, CORNELL_PLAN_VERSION, CORNELL_START, cornellActive, cornellDays, cornellExercises, cornellV4SourceIds, daysForDate, exercisesForDate, isCalibrationWeek, isTrainingLog, prescriptionWeekForDate, prescriptionWeekForLog, trainingDaysForDate } from "../data/cornell";
 import { addDays, dayKeyForDate, daysSince, getCycleInfo, getProgramWeek, todayISO } from "./date";
 
-export const allExercises = [...Object.values(workoutDays).flatMap((day) => day.exercises), ...cornellExercises];
+export const allExercises = [...Object.values(workoutDays).flatMap((day) => day.exercises), ...cornellExercises, ...homeExercises];
 
 export function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -102,7 +104,7 @@ export function trackingTypeForExercise(exercise?: Exercise): ExerciseTrackingTy
 }
 
 export function targetRIRForExercise(exercise: Exercise, weekInCycle = 1): string {
-  if (exercise.id.startsWith("cn") && weekInCycle === 8 && rirRequiredForExercise(exercise)) return "3-4";
+  if ((exercise.id.startsWith("cn") || exercise.id.startsWith("home1-")) && weekInCycle === 8 && rirRequiredForExercise(exercise)) return "3-4";
   if (exercise.id.startsWith("cn") && weekInCycle === 2 && rirRequiredForExercise(exercise)) return "2-3";
   const phase = programPhaseFromWeekInCycle(weekInCycle);
   const fallback = trackingTypeForExercise(exercise) === "timed" || trackingTypeForExercise(exercise) === "bodyweight-reps"
@@ -229,7 +231,7 @@ export function exerciseLogHasComparablePerformance(log: ExerciseLog, exercise =
 export function exerciseNameForId(exerciseId: string): string {
   const exercise = findExercise(exerciseId);
   if (exercise) return exercise.name;
-  const cardio = [...Object.values(workoutDays), ...Object.values(cornellDays)]
+  const cardio = [...Object.values(workoutDays), ...Object.values(cornellDays), ...Object.values(homeDays)]
     .flatMap((day) => day.cardio ?? [])
     .find((item) => item.id === exerciseId);
   return cardio?.name ?? "Workout item";
@@ -245,10 +247,11 @@ export function createSetLogs(exercise: Exercise): SetLog[] {
   }));
 }
 
-export function createWorkoutLog(date: string, settings: ProgramSettings, performedDayKey: DayKey = dayKeyForDate(date)): WorkoutLog {
+export function createWorkoutLog(date: string, settings: ProgramSettings, performedDayKey: DayKey = dayKeyForDate(date), location?: WorkoutLocation): WorkoutLog {
   const scheduledDayKey = dayKeyForDate(date);
   const dayKey = performedDayKey;
-  const workout = daysForDate(date)[performedDayKey];
+  const useHome = cornellActive(date) && location === "home";
+  const workout = (useHome ? homeDays : daysForDate(date))[performedDayKey];
   // Sunday's optional strength block is opt-in: pick run or pull + arms in the logger.
   const effectiveStartDate = settings.startDate || date;
   const cycleInfo = getCycleInfo(effectiveStartDate, date);
@@ -276,6 +279,7 @@ export function createWorkoutLog(date: string, settings: ProgramSettings, perfor
   return {
     id: createId("workout"),
     ...(cornellActive(date) ? { programId: CORNELL_ID, programStartDate: CORNELL_START, planVersion: CORNELL_PLAN_VERSION } : {}),
+    ...(useHome ? { homePlan: "home-v1" as const } : {}),
     date,
     week: cycleInfo.programWeek,
     cycle: cycleInfo.cycle,
@@ -283,7 +287,7 @@ export function createWorkoutLog(date: string, settings: ProgramSettings, perfor
     dayKey,
     scheduledDayKey,
     performedDayKey,
-    isScheduleOverride: performedDayKey !== scheduledDayKey,
+    isScheduleOverride: useHome || performedDayKey !== scheduledDayKey,
     workoutTitle: workout.title,
     status: "draft",
     startedAt: new Date().toISOString(),
@@ -296,7 +300,7 @@ export function createWorkoutLog(date: string, settings: ProgramSettings, perfor
  * Completed/older logs are never changed; recorded cable work remains honest.
  */
 export function upgradeCurrentDraft(log: WorkoutLog): WorkoutLog {
-  if (log.status !== "draft" || log.programId !== CORNELL_ID || log.date < CABLE_FREE_START || (log.planVersion ?? 1) >= 4 || log.planVersion !== 3) return log;
+  if (log.status !== "draft" || log.programId !== CORNELL_ID || log.homePlan || log.date < CABLE_FREE_START || (log.planVersion ?? 1) >= 4 || log.planVersion !== 3) return log;
   const used = new Set<string>();
   const planned = exercisesForDate(cornellDays[log.dayKey], log.date);
   const exerciseLogs = planned.map((exercise): ExerciseLog => {
@@ -317,15 +321,15 @@ export function upgradeCurrentDraft(log: WorkoutLog): WorkoutLog {
   return { ...log, planVersion: 4, exerciseLogs: [...exerciseLogs, ...log.exerciseLogs.filter((entry) => !used.has(entry.id))] };
 }
 
-export function getOrCreateLog(date: string, logs: WorkoutLog[], settings: ProgramSettings, performedDayKey?: DayKey): WorkoutLog {
-  if (performedDayKey) {
+export function getOrCreateLog(date: string, logs: WorkoutLog[], settings: ProgramSettings, performedDayKey?: DayKey, location?: WorkoutLocation): WorkoutLog {
+  if (performedDayKey && !location) {
     return logs.find((log) => log.date === date && log.dayKey === performedDayKey) ?? createWorkoutLog(date, settings, performedDayKey);
   }
   return (
     logs.find((log) => log.date === date && log.status === "draft") ??
     logs.find((log) => log.date === date && log.status === "completed") ??
     logs.find((log) => log.date === date) ??
-    createWorkoutLog(date, settings)
+    createWorkoutLog(date, settings, performedDayKey, location)
   );
 }
 
@@ -779,7 +783,7 @@ export function nextSessionRecommendation(
   exercise: Exercise,
 ): NextSessionRecommendation {
   const currentWeek = prescriptionWeekForDate(currentDate);
-  if (exercise.id.startsWith("cn") && [1, 8].includes(currentWeek)) {
+  if ((exercise.id.startsWith("cn") || exercise.id.startsWith("home1-")) && [1, 8].includes(currentWeek)) {
     return { kind: "hold", title: currentWeek === 1 ? "Calibrate this week" : "Deload this week",
       detail: !shouldShowLoadInput(exercise)
         ? "Use the reduced planned sets. Stop when control breaks; progress clean reps, not added load."

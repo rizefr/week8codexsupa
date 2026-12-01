@@ -366,4 +366,30 @@ and `node scripts/verify-cable-free.mjs` after the build. Also run
 running `npm run typecheck`, `npm run build`, and `npm run test:progress`.
 For production use `npx netlify build --context production`, inspect non-empty
 correct-project `dist/config.js`, then `npx netlify deploy --prod --dir=dist --no-build`.
+
+### Home-gym alternative
+
+Today → Swap → Home gym logs one home session on today's actual date. The list
+shows today's scheduled slot first, but any of the four essentials or the optional
+Sunday walk can be chosen. It does not replace an existing workout or change
+the Cornell schedule. Plan → Home gym shows the updated prescription; Original
+remains the historical plan. New home logs use an optional `homePlan: "home-v1"`
+inside the existing workout JSON and count for the selected program slot.
+
+Normal weeks prescribe 50 working sets: Tuesday upper chest/delts (10),
+Wednesday back/rear delts (12), Friday legs/abs (13), Saturday chest/width (15).
+Monday and Thursday are lifting-free; Sunday is rest or easy walking. Unchanged
+dumbbell movements preserve comparable history; home/campus assistance stacks
+and different movements stay separate. Week eight deload stays in place.
+
+Evidence/design notes: [ACSM's 2026 position stand](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/),
+[weekly volume dose-response](https://pubmed.ncbi.nlm.nih.gov/41343037/), and
+[free weights versus machines](https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/)
+support prioritizing sufficient weekly work rather than duplicating equipment or
+extra sessions. [Return-to-training guidance](https://www.nsca.com/about-us/position-statements/safe-return-to-training/)
+supports starting below full effort and volume after time away. The exact set
+allocation is programming judgment, not a research-proven personal optimum.
+An independent recovery-focused review recommended fewer redundant sets, no
+Wednesday pressing, no make-up lifting on Sunday, and an easier re-entry week.
+Run `node scripts/verify-home-plan.mjs` after building.
 Never deploy the empty-config output of an unconfigured local build.

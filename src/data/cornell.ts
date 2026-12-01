@@ -1,5 +1,6 @@
 import { DayKey, Exercise, MuscleGroup, WorkoutDay, WorkoutLog } from "../types";
 import { workoutDays as legacyDays, trainingDayKeys as legacyTrainingDays } from "./routine";
+import { homeDays } from "./home";
 import { addDays, daysSince, todayISO } from "../lib/date";
 
 // Versioned plan: never repurpose legacy exercise IDs or rewrite past logs.
@@ -281,16 +282,19 @@ export function daysForDate(date = todayISO()) { return cornellActive(date) ? co
 export function cornellDaysForLog(log: Pick<WorkoutLog, "planVersion">): Record<DayKey, WorkoutDay> {
   return (log.planVersion ?? 1) >= 4 ? cornellDaysV4 : (log.planVersion ?? 1) === 3 ? cornellDaysV3 : (log.planVersion ?? 1) === 2 ? cornellDaysV2 : cornellDaysV1;
 }
-export function workoutForLog(log: Pick<WorkoutLog, "dayKey" | "programId"> & { planVersion?: number }): WorkoutDay {
+type WorkoutPlanFields = Pick<WorkoutLog, "dayKey" | "programId" | "planVersion" | "homePlan">;
+
+export function workoutForLog(log: WorkoutPlanFields): WorkoutDay {
+  if (log.homePlan === "home-v1") return homeDays[log.dayKey];
   return (log.programId === CORNELL_ID ? cornellDaysForLog(log) : legacyDays)[log.dayKey];
 }
 export function trainingDaysForDate(date = todayISO()): DayKey[] { return cornellActive(date) ? cornellTrainingDays : legacyTrainingDays; }
 /** Essential (scheduled) strength day. The optional Sunday session is strength work but not essential. */
-export function isTrainingLog(log: Pick<WorkoutLog, "dayKey" | "programId"> & { planVersion?: number }): boolean {
+export function isTrainingLog(log: WorkoutPlanFields): boolean {
   if (log.programId === CORNELL_ID && log.dayKey === OPTIONAL_DAY) return false;
   return workoutForLog(log).exercises.length > 0;
 }
-export function isOptionalStrengthLog(log: Pick<WorkoutLog, "dayKey" | "programId"> & { planVersion?: number }): boolean {
+export function isOptionalStrengthLog(log: WorkoutPlanFields): boolean {
   return log.programId === CORNELL_ID && log.dayKey === OPTIONAL_DAY && workoutForLog(log).exercises.length > 0;
 }
 function cornellDayIndex(date: string, start = CORNELL_START): number {

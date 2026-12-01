@@ -1,7 +1,9 @@
 import { AppData, DayKey, Exercise, ExerciseFlag, ExerciseFlagKind, ExerciseFlagSeverity, ExerciseLog, WorkoutLog } from "../types";
 import { workoutDays } from "../data/routine";
+import { homeCuts, homeDays } from "../data/home";
 import { CORNELL_ID, CORNELL_PLAN_VERSION, cornellActive, cornellDays, cornellDaysV1, cornellDaysV2, cornellDaysV3, daysForDate, workoutForLog } from "../data/cornell";
 import {
+  comparisonExerciseKey,
   exerciseSessions,
   findExercise,
   nextSessionRecommendation,
@@ -160,7 +162,14 @@ const shortOnTimeByDay: Partial<Record<DayKey, ShortOnTimeOption[]>> = {
   ],
 };
 
-export function shortOnTimeGuidance(dayKey: DayKey, programId?: string, planVersion = CORNELL_PLAN_VERSION): ShortOnTimeOption[] {
+export function shortOnTimeGuidance(dayKey: DayKey, programId?: string, planVersion = CORNELL_PLAN_VERSION, homePlan?: WorkoutLog["homePlan"]): ShortOnTimeOption[] {
+  if (homePlan) {
+    return (homeCuts[dayKey] ?? []).map(([exerciseId, rationale], index) => ({
+      exerciseId, rank: index + 1, title: homeDays[dayKey].exercises.find((exercise) => exercise.id === exerciseId)!.name,
+      preferredAction: `Optional cut #${index + 1}; never automatic.`, rationale,
+      sourceRule: "Home-gym weekly overlap and recovery",
+    }));
+  }
   if (programId === CORNELL_ID) {
     if (planVersion >= 3) {
       const cuts: Partial<Record<DayKey, Array<[string, string]>>> = {
@@ -241,17 +250,23 @@ export function buildExerciseFlagPatterns(
   logs: WorkoutLog[],
   currentDate: string,
   dayKey?: DayKey,
+  homePlan?: WorkoutLog["homePlan"],
 ): ExerciseFlagPattern[] {
   const plannedIds = dayKey ? new Set(daysForDate(currentDate)[dayKey].exercises.map((exercise) => exercise.id)) : null;
+  const homeMatches = homePlan && dayKey
+    ? new Map(homeDays[dayKey].exercises.map((exercise) => [comparisonExerciseKey(exercise), exercise.id]))
+    : null;
   const grouped = new Map<string, { exerciseId: string; kind: ExerciseFlagKind; area?: string; flags: Array<{ flag: ExerciseFlag; date: string }> }>();
 
   logs
     .filter((workout) => workout.status === "completed" && workout.date < currentDate)
     .forEach((workout) => workout.exerciseLogs.forEach((entry) => {
-      if (entry.skipped || (plannedIds && !plannedIds.has(entry.exerciseId))) return;
+      const plannedId = homeMatches ? homeMatches.get(comparisonExerciseKey(findExercise(entry.exerciseId))) :
+        (!plannedIds || plannedIds.has(entry.exerciseId) ? entry.exerciseId : undefined);
+      if (entry.skipped || !plannedId) return;
       exerciseFlags(entry, workout.date).forEach((flag) => {
-        const key = `${entry.exerciseId}:${flag.kind}:${flag.area ?? ""}`;
-        const group = grouped.get(key) ?? { exerciseId: entry.exerciseId, kind: flag.kind, area: flag.area, flags: [] };
+        const key = `${plannedId}:${flag.kind}:${flag.area ?? ""}`;
+        const group = grouped.get(key) ?? { exerciseId: plannedId, kind: flag.kind, area: flag.area, flags: [] };
         group.flags.push({ flag, date: workout.date });
         grouped.set(key, group);
       });
@@ -439,12 +454,11 @@ function excerpt(value: string, maxLength = 120): string {
   return compact.length > maxLength ? `${compact.slice(0, maxLength - 1)}…` : compact;
 }
 
-export function buildNextWorkoutBriefing(data: AppData, currentDate: string, dayKey: DayKey): NextWorkoutBriefing {
-  const activeLog = data.workoutLogs.find((log) => log.date === currentDate && log.dayKey === dayKey);
+export function buildNextWorkoutBriefing(data: AppData, currentDate: string, dayKey: DayKey, activeLog = data.workoutLogs.find((log) => log.date === currentDate && log.dayKey === dayKey)): NextWorkoutBriefing {
   const workout = activeLog ? workoutForLog(activeLog) : daysForDate(currentDate)[dayKey];
   const programId = activeLog ? activeLog.programId : cornellActive(currentDate) ? CORNELL_ID : undefined;
   const deload = assessDeloadNeed(data.workoutLogs.filter((log) => log.programId === programId), currentDate);
-  const flagPatterns = buildExerciseFlagPatterns(data.workoutLogs, currentDate, dayKey);
+  const flagPatterns = buildExerciseFlagPatterns(data.workoutLogs, currentDate, dayKey, activeLog?.homePlan);
   const tips: WorkoutBriefingTip[] = flagPatterns.slice(0, 2).map((pattern) => ({
     exerciseId: pattern.exerciseId,
     title: `${pattern.exerciseName}: ${pattern.kind === "joint-discomfort" ? "joint flag" : "form flag"}`,
@@ -488,7 +502,7 @@ export function buildNextWorkoutBriefing(data: AppData, currentDate: string, day
     dayKey,
     deload,
     flagPatterns,
-    shortOnTime: shortOnTimeGuidance(dayKey, programId, activeLog?.planVersion ?? (activeLog ? 1 : CORNELL_PLAN_VERSION)),
+    shortOnTime: shortOnTimeGuidance(dayKey, programId, activeLog?.planVersion ?? (activeLog ? 1 : CORNELL_PLAN_VERSION), activeLog?.homePlan),
     tips: tips.slice(0, 3),
   };
 }

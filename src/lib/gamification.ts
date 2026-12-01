@@ -1391,7 +1391,7 @@ export function buildDailyQuests(data: AppData, date = todayISO()): DailyQuest[]
       tone: "mission",
     });
 
-    const warmup = warmupCompletionSummary({ dayKey: activeDayKey, warmupLog: activeLog?.warmupLog, programId: activeLog?.programId ?? (cornellActive(date) ? CORNELL_ID : undefined) });
+    const warmup = warmupCompletionSummary(activeLog ?? { dayKey: activeDayKey, programId: cornellActive(date) ? CORNELL_ID : undefined });
     if (warmup.generalTotal) {
       quests.push({
         id: `warmup:${date}:${activeDayKey}`,

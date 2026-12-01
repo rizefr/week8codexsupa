@@ -230,6 +230,8 @@ export interface ExerciseLog {
   };
 }
 
+export type WorkoutLocation = "cornell" | "home";
+
 export interface WorkoutLog {
   id: string;
   /** Missing means the original home-gym routine; never backfill old logs. */
@@ -237,6 +239,8 @@ export interface WorkoutLog {
   programStartDate?: string;
   /** Cornell plan revision. Missing means v1; never backfill old logs. */
   planVersion?: number;
+  /** A home alternative within the Cornell cycle, not the archived home routine. */
+  homePlan?: "home-v1";
   date: string;
   week: number;
   cycle?: number;
