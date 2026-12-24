@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { CORNELL_FLOOR_CRUNCH_ID as floor, CORNELL_REVERSE_CRUNCH_ID as reverse } from "../dist/src/data/cornell.js";
 import { buildXPEvents } from "../dist/src/lib/gamification.js";
-import { createWorkoutLog, crunchSlotEntries, crunchSwapTarget, exerciseComparisonMatches, findExercise, previousExercisePerformance, setCompletionForLog, swapWorkoutCrunch } from "../dist/src/lib/progress.js";
+import { createWorkoutLog, exerciseSwapTarget as crunchSwapTarget, exerciseComparisonMatches, findExercise, previousExercisePerformance, setCompletionForLog, swapWorkoutExercise as swapWorkoutCrunch } from "../dist/src/lib/progress.js";
 import { buildNextWorkoutBriefing } from "../dist/src/lib/readiness.js";
 
 const settings = { startDate: "2026-05-25" };

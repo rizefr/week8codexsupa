@@ -3,7 +3,7 @@ import { Search } from "../components/icons";
 import { DayKey, Exercise, WorkoutDay } from "../types";
 import { workoutDays as legacyDays } from "../data/routine";
 import { homeDays } from "../data/home";
-import { CORNELL_START, cornellActive, cornellDays, exercisesForDate, prescriptionWeekForDate } from "../data/cornell";
+import { CORNELL_START, cornellActive, cornellDays, cornellSwapPair, exercisesForDate, prescriptionWeekForDate } from "../data/cornell";
 import { doNotDoBeforeLifting } from "../data/warmups";
 import { todayISO } from "../lib/date";
 import { effortLabelForExercise, exerciseAliasLabel, rirRequiredForExercise, targetRIRForExercise } from "../lib/progress";
@@ -81,6 +81,9 @@ function DayDetail({ day, week, date, query }: { day: WorkoutDay; week: number; 
             </div>
             <p>{exercise.notes}</p>
             {exercise.equipmentFallback && <p><strong>Equipment option:</strong> {exercise.equipmentFallback}</p>}
+            {!exercise.equipmentFallback && cornellSwapPair(exercise.id) && (
+              <p><strong>Logger swap:</strong> {cornellSwapPair(exercise.id)?.alternative.name}</p>
+            )}
             {exerciseAliasLabel(exercise) && <p className="faint small">{exerciseAliasLabel(exercise)}</p>}
             <div style={{ marginTop: 8 }}><ExerciseHelp exercise={exercise} /></div>
           </div>

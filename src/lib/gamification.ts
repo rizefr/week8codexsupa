@@ -1,6 +1,6 @@
 import { AppData, BodyWeightLog, DayKey, Exercise, ExerciseLog, GamificationSettings, ProgramSettings, SetLog, WorkoutLog } from "../types";
 import { getWorkoutByKey, trainingDayKeys, workoutDays } from "../data/routine";
-import { CORNELL_ID, CORNELL_REVERSE_CRUNCH_ID, CORNELL_START, cornellActive, cornellWeek, daysForDate, exercisesForDate, isOptionalStrengthLog, isTrainingLog, prescriptionWeekForLog, trainingDaysForDate, workoutForLog } from "../data/cornell";
+import { CORNELL_ID, CORNELL_START, cornellActive, cornellSwapPair, cornellWeek, daysForDate, exercisesForDate, isOptionalStrengthLog, isTrainingLog, prescriptionWeekForLog, trainingDaysForDate, workoutForLog } from "../data/cornell";
 import { warmupCompletionSummary } from "../data/warmups";
 import { addDays, dayKeyForDate, daysSince, getCycleInfo, todayISO } from "./date";
 import {
@@ -11,10 +11,10 @@ import {
   comparisonExerciseKey,
   completedExerciseCount,
   completedSetCount,
-  crunchSlotEntries,
   effectiveProgramStartDate,
   exerciseComparisonMatches,
   exerciseLogHasComparablePerformance,
+  exerciseSlotEntries,
   exerciseVolume,
   findExercise,
   isCreditedSession,
@@ -749,13 +749,13 @@ function buildXPEventsImpl(data: AppData): XPEvent[] {
     const hasEasyCardio = log.exerciseLogs.some((exerciseLog) => exerciseLog.cardio?.completed && !HARD_CARDIO_RE.test(exerciseLog.cardio?.intensityNotes ?? ""));
     const plannedLogs = workout.exercises.map((exercise) => ({
       exercise,
-      entries: exercise.id === CORNELL_REVERSE_CRUNCH_ID ? crunchSlotEntries(log) : log.exerciseLogs.filter((item) => item.exerciseId === exercise.id).slice(0, 1),
+      entries: cornellSwapPair(exercise.id) ? exerciseSlotEntries(log, exercise.id) : log.exerciseLogs.filter((item) => item.exerciseId === exercise.id).slice(0, 1),
     }));
     const allExercisesComplete = plannedLogs.length > 0 && plannedLogs.every(({ entries }) => entries.length > 0 &&
       entries.every((entry) => !entry.skipped && (entry.completed || (!!entry.sets.length && entry.sets.every((set) => set.completed)))));
     const fullLogging = plannedLogs.length > 0 && plannedLogs.every(({ exercise, entries }) => {
       if (!entries.length) return false;
-      if (exercise.id !== CORNELL_REVERSE_CRUNCH_ID) return exerciseLogFullyLogged(entries[0], exercise.sets);
+      if (!cornellSwapPair(exercise.id)) return exerciseLogFullyLogged(entries[0], exercise.sets);
       return entries.reduce((total, entry) => total + entry.sets.length, 0) === exercise.sets &&
         entries.every((entry) => exerciseLogFullyLogged(entry, entry.sets.length));
     });

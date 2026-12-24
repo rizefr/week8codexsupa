@@ -284,6 +284,47 @@ export const cornellFloorCrunch: Exercise = {
   equipmentFallback: undefined,
   notes: "Lie on a mat with knees bent and feet flat. Curl your shoulders a little off the mat without pulling on your neck, pause, then lower under control.",
 };
+
+function equipmentSwap(dayKey: DayKey, originalId: string, id: string, name: string, loadLabel: string, notes: string, comparisonId = id) {
+  const original = cornellDays[dayKey].exercises.find((exercise) => exercise.id === originalId)!;
+  return {
+    originalId,
+    alternative: {
+      ...original, id, name, loadLabel, notes, trackingType: "weighted-reps", primaryProgression: "add-reps-first",
+      canonicalExerciseId: comparisonId, comparisonExerciseId: comparisonId,
+      aliases: [], commonName: undefined, comparisonAliases: [], equipmentFallback: undefined,
+      replacementOptions: undefined, logHint: undefined,
+    } satisfies Exercise,
+  };
+}
+
+const pulldown = (dayKey: DayKey, originalId: string, id: string) => equipmentSwap(dayKey,
+  originalId, id, "Machine Lat Pulldown", "Weight (lb on the stack)",
+  "Log the selected stack weight, not assistance. Keep the grip and machine setup consistent for comparisons.", "vacation-machine-lat-pulldown");
+
+const reverseFly = (dayKey: DayKey, originalId: string, id: string) => equipmentSwap(dayKey,
+  originalId, id, "Chest-Supported Incline DB Reverse Fly", "Weight (lb per DB)",
+  "Keep your chest supported on the incline bench and lift without swinging or shrugging.", "vacation-incline-db-reverse-fly");
+
+const cornellSwapPairs = [
+  { originalId: CORNELL_REVERSE_CRUNCH_ID, alternative: cornellFloorCrunch },
+  equipmentSwap("tuesday", "cn4-tue-fly", "cn4-alt-cable-fly", "Standing Cable Chest Fly", "Weight (lb per side)",
+    "Use the same setting on both stacks and log one side's weight. Keep a slight elbow bend and use a comfortable range."),
+  pulldown("wednesday", "cn4-wed-pulldown", "cn4-wed-alt-lat-pulldown"),
+  pulldown("saturday", "cn4-sat-pullup", "cn4-sat-alt-lat-pulldown"),
+  pulldown("sunday", "cn4-sun-pulldown", "cn4-sun-alt-lat-pulldown"),
+  reverseFly("wednesday", "cn4-wed-rear", "cn4-alt-db-reverse-fly"),
+  reverseFly("sunday", "cn4-sun-rear-delt", "cn4-sun-alt-db-reverse-fly"),
+  equipmentSwap("friday", "cn4-fri-press", "cn4-alt-smith-squat", "Smith Machine Squat", "Weight (lb in plates, both sides total)",
+    "Set the safety stops. Log total plates added on both sides, and note the machine or unloaded bar resistance for repeat sessions."),
+  equipmentSwap("friday", "cn4-fri-calf", "cn4-alt-db-calf-raise", "Standing DB Calf Raise", "Weight (lb per DB)",
+    "Use the same setup each session. Pause at the bottom and top without bouncing."),
+];
+
+export function cornellSwapPair(exerciseId: string) {
+  return cornellSwapPairs.find(({ originalId, alternative }) => originalId === exerciseId || alternative.id === exerciseId);
+}
+
 export const OPTIONAL_DAY: DayKey = "sunday";
 export const ROTC_DAYS: DayKey[] = ["monday", "thursday"];
 
@@ -294,7 +335,7 @@ export const cornellExercises = uniqueById([
   ...Object.values(cornellDaysV2).flatMap((workout) => workout.exercises),
   ...Object.values(cornellDaysV3).flatMap((workout) => workout.exercises),
   ...Object.values(cornellDaysV4).flatMap((workout) => workout.exercises),
-  cornellFloorCrunch,
+  ...cornellSwapPairs.map(({ alternative }) => alternative),
 ]);
 export function cornellActive(date = todayISO()): boolean { return date >= CORNELL_START; }
 export function daysForDate(date = todayISO()) { return cornellActive(date) ? cornellDays : legacyDays; }

@@ -12,7 +12,7 @@ import {
 } from "../types";
 import { getWorkoutByKey, trainingDayKeys, workoutDays } from "../data/routine";
 import { homeDays, homeExercises } from "../data/home";
-import { CABLE_FREE_START, CORNELL_FLOOR_CRUNCH_ID, CORNELL_ID, CORNELL_PLAN_VERSION, CORNELL_REVERSE_CRUNCH_ID, CORNELL_START, cornellActive, cornellDays, cornellExercises, cornellV4SourceIds, daysForDate, exercisesForDate, isCalibrationWeek, isTrainingLog, prescriptionWeekForDate, prescriptionWeekForLog, trainingDaysForDate } from "../data/cornell";
+import { CABLE_FREE_START, CORNELL_ID, CORNELL_PLAN_VERSION, CORNELL_START, cornellActive, cornellDays, cornellExercises, cornellSwapPair, cornellV4SourceIds, daysForDate, exercisesForDate, isCalibrationWeek, isTrainingLog, prescriptionWeekForDate, prescriptionWeekForLog, trainingDaysForDate } from "../data/cornell";
 import { addDays, dayKeyForDate, daysSince, getCycleInfo, getProgramWeek, todayISO } from "./date";
 
 export const allExercises = [...Object.values(workoutDays).flatMap((day) => day.exercises), ...cornellExercises, ...homeExercises];
@@ -25,32 +25,34 @@ export function findExercise(exerciseId: string): Exercise | undefined {
   return allExercises.find((exercise) => exercise.id === exerciseId);
 }
 
-export function crunchSlotEntries(log: WorkoutLog): ExerciseLog[] {
-  return log.exerciseLogs.filter(({ exerciseId }) => exerciseId === CORNELL_REVERSE_CRUNCH_ID || exerciseId === CORNELL_FLOOR_CRUNCH_ID);
+export function exerciseSlotEntries(log: WorkoutLog, originalId: string): ExerciseLog[] {
+  const pair = cornellSwapPair(originalId);
+  return log.exerciseLogs.filter(({ exerciseId }) => exerciseId === originalId || exerciseId === pair?.alternative.id);
 }
 
-function isUntouchedCrunchSet(set: SetLog): boolean {
+function isSwappableSet(set: SetLog): boolean {
+  // A load alone can be prefilled or carried forward; it never transfers between equipment.
   return !set.completed && !set.completionOverride &&
-    ![set.weight, set.reps, set.leftReps, set.rightReps, set.seconds, set.rir, set.notes].some((value) => String(value ?? "").trim());
+    ![set.reps, set.leftReps, set.rightReps, set.seconds, set.rir, set.notes].some((value) => String(value ?? "").trim());
 }
 
-export function crunchSwapTarget(log: WorkoutLog, entry: ExerciseLog): Exercise | undefined {
-  if (log.status !== "draft" || entry.skipped || !entry.sets.some(isUntouchedCrunchSet)) return;
-  const otherId = entry.exerciseId === CORNELL_REVERSE_CRUNCH_ID ? CORNELL_FLOOR_CRUNCH_ID
-    : entry.exerciseId === CORNELL_FLOOR_CRUNCH_ID ? CORNELL_REVERSE_CRUNCH_ID : undefined;
-  if (!otherId) return;
+export function exerciseSwapTarget(log: WorkoutLog, entry: ExerciseLog): Exercise | undefined {
+  if (log.status !== "draft" || entry.skipped || !entry.sets.some(isSwappableSet)) return;
+  const pair = cornellSwapPair(entry.exerciseId);
+  if (!pair) return;
+  const otherId = entry.exerciseId === pair.originalId ? pair.alternative.id : pair.originalId;
   const other = log.exerciseLogs.find((item) => item.exerciseId === otherId);
   if (other?.skipped) return;
-  if (other && entry.sets.every(isUntouchedCrunchSet) && (entry.notes || entry.flags?.length)) return;
+  if (other && entry.sets.every(isSwappableSet) && (entry.notes || entry.flags?.length)) return;
   return findExercise(otherId);
 }
 
-export function swapWorkoutCrunch(log: WorkoutLog, entryId: string): WorkoutLog {
+export function swapWorkoutExercise(log: WorkoutLog, entryId: string): WorkoutLog {
   const source = log.exerciseLogs.find((entry) => entry.id === entryId);
-  const target = source && crunchSwapTarget(log, source);
+  const target = source && exerciseSwapTarget(log, source);
   if (!source || !target) return log;
-  const remaining = source.sets.filter(isUntouchedCrunchSet);
-  const recorded = source.sets.filter((set) => !isUntouchedCrunchSet(set));
+  const remaining = source.sets.filter(isSwappableSet).map(({ weight: _weight, ...set }) => set);
+  const recorded = source.sets.filter((set) => !isSwappableSet(set));
   const existing = log.exerciseLogs.find((entry) => entry.exerciseId === target.id);
   const targetSets = [...(existing?.sets ?? []), ...remaining].sort((a, b) => a.setNumber - b.setNumber);
   // Keep a logged set on the movement that was actually performed. Only move empty set slots.
